@@ -1,0 +1,98 @@
+# ──────────────────────────────────────────────────────────────
+# docker-compose.yml — NL2SQL full-stack deployment (OPS-001)
+#
+# Services:
+#   nl2sql-api   — NL2SQL ASP.NET Core API
+#   postgres     — PostgreSQL 16 with pg_vector extension
+#   seq          — Seq structured logging server
+#
+# Usage:
+#   docker compose up -d
+#   docker compose logs -f nl2sql-api
+# ──────────────────────────────────────────────────────────────
+
+services:
+  # ── PostgreSQL + pg_vector ──────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: nl2sql-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nl2sql}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Persistent data volume
+      - postgres_data:/var/lib/postgresql/data
+      # Init script to enable pg_vector extension
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-enable-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-nl2sql}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - nl2sql-net
+
+  # ── Seq structured logging ───────────────────────────────────
+  # seq:
+  #   image: datalust/seq:latest
+  #   container_name: nl2sql-seq
+  #   restart: unless-stopped
+  #   environment:
+  #     - ACCEPT_EULA=Y
+  #   ports:
+  #     - "${SEQ_PORT:-45342}:80"
+  #     - "${SEQ_PORT:-45342}:45342"  # Ingestion endpoint
+  #   volumes:
+  #     - seq_data:/data
+  #   networks:
+  #     - nl2sql-net
+
+  # ── NL2SQL API ─────────────────────────────────────────────
+  nl2sql-api:
+    build:
+      context: .
+      dockerfile: NL2SQL.Api/Dockerfile
+    container_name: nl2sql-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # ASP.NET Core
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: "http://+:8080"
+      # LLM (Anthropic) — set in .env or CI secrets
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_URL: ${ANTHROPIC_URL:-https://api.anthropic.com/v1/messages}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-20250514}
+      # PostgreSQL
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-nl2sql}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PORT: "5432"
+      # Seq logging
+      SEQ_URL: "http://seq:5341"
+      SERILOG_WRITE_TO__0__Args__serverUrl: "http://seq:5341"
+    ports:
+      - "${API_PORT:-5000}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - nl2sql-net
+
+volumes:
+  postgres_data:
+
+networks:
+  nl2sql-net:
+    driver: bridge

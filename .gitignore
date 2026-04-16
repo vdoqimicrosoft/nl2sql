@@ -1,0 +1,66 @@
+# .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+[A-Z]:/
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+
+# Rider
+.idea/
+
+# VS Code
+.vscode/
+
+# Visual Studio
+.vs/
+
+# Logs
+logs/
+*.log
+
+# Environment and secrets — NEVER commit these
+.env
+.env.local
+.env.*.local
+appsettings.*.local.json
+secrets.json
+
+# Docker
+.docker/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test results
+TestResults/
+coverage/
+*.coverage
+
+# Temporary / build artifacts
+*.tmp
+*.bak
+*.http
+*.user
+*.suo
+*.userosscache
